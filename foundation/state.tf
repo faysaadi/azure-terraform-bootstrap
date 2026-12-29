@@ -9,6 +9,12 @@ resource "azurerm_resource_group" "tf_state" {
 
 # tflint-ignore: azurerm_resources_missing_prevent_destroy
 resource "azurerm_storage_account" "tf_state" {
+  #checkov:skip=CKV_AZURE_33:This account has no queues
+  #checkov:skip=CKV_AZURE_59:GitHub's runners connect over the internet. Opening the state still needs a role
+  #checkov:skip=CKV_AZURE_206:The state doesn't need to survive a regional outage
+  #checkov:skip=CKV2_AZURE_1:Azure's own encryption keys are enough here
+  #checkov:skip=CKV2_AZURE_33:GitHub's runners can't reach a private endpoint
+
   name                     = "sttfstate${var.name_suffix}" # must be globally unique, and match the backend blocks
   resource_group_name      = azurerm_resource_group.tf_state.name
   location                 = azurerm_resource_group.tf_state.location
@@ -40,6 +46,8 @@ resource "azurerm_storage_account" "tf_state" {
 # One container per folder. Projects get theirs from bootstrap.
 # tflint-ignore: azurerm_resources_missing_prevent_destroy
 resource "azurerm_storage_container" "tf_state" {
+  #checkov:skip=CKV2_AZURE_21:Logging every read costs extra, and old versions of the state are kept
+
   for_each = toset(["foundation", "bootstrap"])
 
   name                  = each.key

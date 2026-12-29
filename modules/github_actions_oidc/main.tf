@@ -13,6 +13,8 @@ resource "azuread_service_principal" "plan" {
 }
 
 resource "azuread_application_federated_identity_credential" "plan" {
+  #checkov:skip=CKV_AZURE_249:False alarm: Checkov doesn't understand the @ in GitHub's subjects
+
   application_id = azuread_application_registration.plan.id
   display_name   = "fid-${var.name}-${var.environment}-plan"
   audiences      = ["api://AzureADTokenExchange"]
@@ -45,6 +47,8 @@ resource "azuread_service_principal" "deploy" {
 }
 
 resource "azuread_application_federated_identity_credential" "deploy" {
+  #checkov:skip=CKV_AZURE_249:False alarm: Checkov doesn't understand the @ in GitHub's subjects
+
   application_id = azuread_application_registration.deploy.id
   display_name   = "fid-${var.name}-${var.environment}-deploy"
   audiences      = ["api://AzureADTokenExchange"]
