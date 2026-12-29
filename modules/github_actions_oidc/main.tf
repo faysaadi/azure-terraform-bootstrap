@@ -1,78 +1,67 @@
-resource "azuread_application_registration" "github_actions_readonly" {
-  display_name = "appreg-gha-runner-readonly"
+locals {
+  subject_prefix = "repo:${var.repository.owner}@${var.repository.owner_id}/${var.repository.name}@${var.repository.id}"
 }
 
-resource "azuread_application_registration" "github_actions_readwrite" {
-  display_name = "appreg-gha-runner-readwrite"
+# Plan identity: reads resources and state, changes nothing. Only usable from pull requests.
+resource "azuread_application_registration" "plan" {
+  display_name = "appreg-gha-${var.name}-${var.environment}-plan"
 }
 
-resource "azuread_service_principal" "readonly" {
-  client_id   = azuread_application_registration.github_actions_readonly.client_id
-  description = "GitHub Actions read-only service principal"
+resource "azuread_service_principal" "plan" {
+  client_id   = azuread_application_registration.plan.client_id
+  description = "GitHub Actions plan identity for ${var.name} in ${var.environment}"
 }
 
-resource "azuread_service_principal" "readwrite" {
-  client_id   = azuread_application_registration.github_actions_readwrite.client_id
-  description = "GitHub Actions read-write service principal"
-}
-
-resource "azuread_application_federated_identity_credential" "pull_request" {
-  for_each = var.repositories
-
-  application_id = azuread_application_registration.github_actions_readonly.id
-  display_name   = "fid-appreg-${each.key}-pull-request"
-  description    = "Allows GitHub pull request workflows to access Azure"
+resource "azuread_application_federated_identity_credential" "plan" {
+  application_id = azuread_application_registration.plan.id
+  display_name   = "fid-${var.name}-${var.environment}-plan"
   audiences      = ["api://AzureADTokenExchange"]
   issuer         = "https://token.actions.githubusercontent.com"
-  subject        = "repo:${each.value.org.name}@${each.value.org.id}/${each.key}@${each.value.id}:pull_request"
+  subject        = "${local.subject_prefix}:pull_request"
 }
 
-resource "azuread_application_federated_identity_credential" "main_branch" {
-  for_each = var.repositories
+resource "azurerm_role_assignment" "plan_reader" {
+  scope                = var.scope_id
+  role_definition_name = "Reader"
+  principal_id         = azuread_service_principal.plan.object_id
+  principal_type       = "ServicePrincipal"
+}
 
-  application_id = azuread_application_registration.github_actions_readonly.id
-  display_name   = "fid-appreg-${each.key}-main-branch"
-  description    = "Allows GitHub main branch workflows to access Azure"
+resource "azurerm_role_assignment" "plan_state" {
+  scope                = var.state_container_id
+  role_definition_name = "Storage Blob Data Reader"
+  principal_id         = azuread_service_principal.plan.object_id
+  principal_type       = "ServicePrincipal"
+}
+
+# Deploy identity: only usable from the "<environment>" GitHub environment, which must be limited to main.
+resource "azuread_application_registration" "deploy" {
+  display_name = "appreg-gha-${var.name}-${var.environment}-deploy"
+}
+
+resource "azuread_service_principal" "deploy" {
+  client_id   = azuread_application_registration.deploy.client_id
+  description = "GitHub Actions deploy identity for ${var.name} in ${var.environment}"
+}
+
+resource "azuread_application_federated_identity_credential" "deploy" {
+  application_id = azuread_application_registration.deploy.id
+  display_name   = "fid-${var.name}-${var.environment}-deploy"
   audiences      = ["api://AzureADTokenExchange"]
   issuer         = "https://token.actions.githubusercontent.com"
-  subject        = "repo:${each.value.org.name}@${each.value.org.id}/${each.key}@${each.value.id}:ref:refs/heads/main"
+  subject        = "${local.subject_prefix}:environment:${var.environment}"
 }
 
-resource "azuread_application_federated_identity_credential" "production_environment" {
-  for_each = var.repositories
-
-  application_id = azuread_application_registration.github_actions_readwrite.id
-  display_name   = "fid-appreg-${each.key}-production-environment"
-  description    = "Allows GitHub production environment workflows to access Azure"
-  audiences      = ["api://AzureADTokenExchange"]
-  issuer         = "https://token.actions.githubusercontent.com"
-  subject        = "repo:${each.value.org.name}@${each.value.org.id}/${each.key}@${each.value.id}:environment:production"
+resource "azurerm_role_assignment" "deploy_contributor" {
+  scope                = var.scope_id
+  role_definition_name = "Contributor"
+  principal_id         = azuread_service_principal.deploy.object_id
+  principal_type       = "ServicePrincipal"
 }
 
-resource "azurerm_role_assignment" "readonly" {
-  for_each = var.readonly_role_assignments
-
-  scope                = each.value.scope
-  role_definition_name = each.value.role_name
-  principal_id         = azuread_service_principal.readonly.object_id
-}
-
-resource "azurerm_role_assignment" "readwrite" {
-  for_each = var.readwrite_role_assignments
-
-  scope                = each.value.scope
-  role_definition_name = each.value.role_name
-  principal_id         = azuread_service_principal.readwrite.object_id
-}
-
-resource "azuread_app_role_assignment" "readonly_msgraph" {
-  app_role_id         = data.azuread_service_principal.msgraph.app_role_ids["Application.Read.All"]
-  principal_object_id = azuread_service_principal.readonly.object_id
-  resource_object_id  = data.azuread_service_principal.msgraph.object_id
-}
-
-resource "azuread_app_role_assignment" "readwrite_msgraph" {
-  app_role_id         = data.azuread_service_principal.msgraph.app_role_ids["Application.ReadWrite.OwnedBy"]
-  principal_object_id = azuread_service_principal.readwrite.object_id
-  resource_object_id  = data.azuread_service_principal.msgraph.object_id
+resource "azurerm_role_assignment" "deploy_state" {
+  scope                = var.state_container_id
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = azuread_service_principal.deploy.object_id
+  principal_type       = "ServicePrincipal"
 }
