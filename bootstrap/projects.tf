@@ -8,6 +8,7 @@ resource "azurerm_resource_group" "project" {
 }
 
 # No prevent_destroy, so projects are easy to remove. Deleted containers can be restored for 30 days.
+# tflint-ignore: azurerm_resources_missing_prevent_destroy
 resource "azurerm_storage_container" "project" {
   for_each = local.projects
 

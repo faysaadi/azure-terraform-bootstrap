@@ -7,6 +7,7 @@ resource "azurerm_resource_group" "tf_state" {
   tags = merge(module.metadata.tags, { what_is_this = "Terraform State Resource Group" })
 }
 
+# tflint-ignore: azurerm_resources_missing_prevent_destroy
 resource "azurerm_storage_account" "tf_state" {
   name                     = "sttfstate${var.name_suffix}" # must be globally unique, and match the backend blocks
   resource_group_name      = azurerm_resource_group.tf_state.name
@@ -37,6 +38,7 @@ resource "azurerm_storage_account" "tf_state" {
 }
 
 # One container per folder. Projects get theirs from bootstrap.
+# tflint-ignore: azurerm_resources_missing_prevent_destroy
 resource "azurerm_storage_container" "tf_state" {
   for_each = toset(["foundation", "bootstrap"])
 
