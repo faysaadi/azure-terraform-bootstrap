@@ -109,7 +109,7 @@ Do this once for this repository and for each project's repository, **before the
 
    To list a project's client IDs, for example for `shared`:
    ```sh
-   az ad app list --filter "startswith(displayName,'appreg-gha-shared-')" --query "[].{name:displayName, id:appId}" -o table
+   az ad app list --filter "startswith(displayName,'appreg-gha-shared-')" --query "[].{name:displayName, clientId:appId}" -o table
    ```
 3. Protect `main`: require a pull request and the status checks.
 
