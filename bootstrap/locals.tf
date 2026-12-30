@@ -9,8 +9,8 @@ locals {
       location     = "eastus"
       environments = ["prod"]
       repository = {
-        owner    = "faysaadi"
-        owner_id = "26156279"
+        owner    = "tech4life-labs"
+        owner_id = "375677632"
         name     = "azure-terraform-shared"
         id       = "1515654374"
       }

@@ -13,12 +13,12 @@ jobs:
   validate:
     permissions:
       contents: read
-    uses: faysaadi/github-workflows/.github/workflows/terraform-validate.yml@41635345f18a0eadf12232d82f8a02337767800a029b07aca94d489e101d1845 # v1.0.4
+    uses: tech4life-labs/github-workflows/.github/workflows/terraform-validate.yml@41635345f18a0eadf12232d82f8a02337767800a029b07aca94d489e101d1845 # v1.0.4
     with:
       directories: bootstrap foundation modules/github_actions_oidc
 
   plan:
-    uses: faysaadi/github-workflows/.github/workflows/terraform-plan.yml@41635345f18a0eadf12232d82f8a02337767800a029b07aca94d489e101d1845 # v1.0.4
+    uses: tech4life-labs/github-workflows/.github/workflows/terraform-plan.yml@41635345f18a0eadf12232d82f8a02337767800a029b07aca94d489e101d1845 # v1.0.4
     with:
       environment: prod
       working_directory: bootstrap
