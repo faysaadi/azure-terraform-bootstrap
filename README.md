@@ -89,47 +89,58 @@ terraform init
 terraform apply
 ```
 
+## Setting up the GitHub organization
+
+This is already done for `tech4life-labs`, and applies to every repository in it, including new ones:
+
+- **Secrets:** `AZURE_SUBSCRIPTION_ID` and `AZURE_TENANT_ID`, visible to all repositories.
+- **Rulesets:** `org-protect-main` only allows changes to `main` through a pull request with signed commits.
+  `org-protect-versions` stops `v*` tags from being changed or deleted.
+- **Runners:** under Settings > Actions > Runner groups > Default, public repositories are allowed. Otherwise their jobs
+  can stay queued. Never add your own machine to this group: strangers' pull requests could run code on it.
+- **Two-factor authentication** is required.
+
 ## Setting up a repository on GitHub
 
-Do this once for this repository and for each project's repository, **before the first push to `main`**.
+Do this once for this repository and for each project's repository, **before merging its first pull request**.
 
 1. Under Settings > Environments, create `prod` and limit its deployments to the `main` branch. Without this rule, any
    branch could deploy.
-2. Add these secrets:
+2. Add these secrets. The others come from the organization:
 
-   | Secret                  | Where              | Value                                           |
-   |-------------------------|--------------------|-------------------------------------------------|
-   | `AZURE_SUBSCRIPTION_ID` | Repository         | `az account show --query id -o tsv`             |
-   | `AZURE_TENANT_ID`       | Repository         | `az account show --query tenantId -o tsv`       |
-   | `AZURE_CLIENT_ID`       | Repository         | Client ID of `appreg-gha-<project>-prod-plan`   |
-   | `AZURE_CLIENT_ID`       | `prod` environment | Client ID of `appreg-gha-<project>-prod-deploy` |
+   | Secret            | Where              | Value                                           |
+   |-------------------|--------------------|-------------------------------------------------|
+   | `AZURE_CLIENT_ID` | Repository         | Client ID of `appreg-gha-<project>-prod-plan`   |
+   | `AZURE_CLIENT_ID` | `prod` environment | Client ID of `appreg-gha-<project>-prod-deploy` |
 
-   `AZURE_CLIENT_ID` is there twice on purpose. Jobs in `prod` get the deploy login, everything else gets the plan
-   login.
+   It's there twice on purpose. Jobs in `prod` get the deploy login, everything else gets the plan login.
 
    To list a project's client IDs, for example for `shared`:
    ```sh
    az ad app list --filter "startswith(displayName,'appreg-gha-shared-')" --query "[].{name:displayName, clientId:appId}" -o table
    ```
-3. Protect `main`: require a pull request and the status checks.
+3. After the first pull request has run, add a ruleset for the default branch that requires its status checks,
+   `validate / Validate` and `plan / Plan`, and branches to be up to date. The organization already does the rest.
 
 ## Adding a project
 
-1. Create its GitHub repository, but don't push to `main` yet.
-2. Add an entry to `all_projects` in `bootstrap/locals.tf`. Get the IDs, and check that the subject uses them, with:
+1. Create its repository in the organization, **with a README**, because you can't push straight to `main`. Then use
+   `git clone`.
+2. Add an entry to `all_projects` in `bootstrap/locals.tf`. `owner` and `owner_id` are the same for every project. Get
+   the `id`, and check that the subject uses it, with:
    ```sh
-   gh api repos/OWNER/REPO --jq '{id, owner_id: .owner.id}'
-   gh api repos/OWNER/REPO/actions/oidc/customization/sub   # use_immutable_subject should be true
+   gh api repos/tech4life-labs/REPO --jq .id
+   gh api repos/tech4life-labs/REPO/actions/oidc/customization/sub   # use_immutable_subject should be true
    ```
 3. Set its `location`, such as `eastus`. Changing it later deletes the project's resource group **and everything in
-   it**,
-   and creates it again.
+   it**, and creates it again.
 4. If it uses an Azure service that no project has used yet, add it to the list in `foundation/providers.tf` and
    [apply the foundation](#changing-the-foundation). For example, Cosmos DB needs `Microsoft.DocumentDB`.
 5. Open a pull request, check the plan, then merge.
-6. [Set up its repository on GitHub](#setting-up-a-repository-on-github).
-7. Copy the workflows, `variables.tf` and the backend block from `azure-terraform-shared`, set `container_name` to the
-   project's name, and push.
+6. Do steps 1 and 2 of [setting up its repository](#setting-up-a-repository-on-github).
+7. In the project's repository, copy the workflows, `variables.tf` and the backend block from `azure-terraform-shared`,
+   and set `container_name` to the project's name. Push them on a branch and open a pull request.
+8. Do step 3 of setting up its repository, then merge.
 
 ## Adding an environment
 
@@ -160,22 +171,23 @@ For example `staging`, in its own subscription or tenant:
    az account set --subscription SUBSCRIPTION_ID
    ```
 5. Create the GitHub environment `staging`, limited to `main`, with staging's own `AZURE_CLIENT_ID`,
-   `AZURE_SUBSCRIPTION_ID` and `AZURE_TENANT_ID`. These override the repository's. Pull requests don't run in it, so add
-   the IDs for staging's plans to the repository as `STAGING_AZURE_CLIENT_ID` and so on.
+   `AZURE_SUBSCRIPTION_ID` and `AZURE_TENANT_ID`. These override the organization's and the repository's. Pull requests
+   don't run in it, so staging's plans need their own secrets: `STAGING_AZURE_CLIENT_ID` in the repository, and
+   `STAGING_AZURE_SUBSCRIPTION_ID` and `STAGING_AZURE_TENANT_ID` in the organization.
 6. In `pr.yml` and `deploy.yml`, copy the `prod` job as `staging`. In `pr.yml`, pass it the `STAGING_` secrets. In
    `deploy.yml`, also add `needs: staging` to `prod` so that staging goes first.
 7. Add `"staging"` to the `environments` of each project that needs it, and deploy.
 8. Repeat steps 2, 3, 5 and 6 in those projects' repositories.
 
-## Renaming a repository
+## Renaming or moving a repository
 
 This changes its OIDC subject, so CI can't sign in until you update it. For a project, change `bootstrap/locals.tf`.
 For this repository, change `foundation/logins.tf` and apply the foundation in each environment.
 
 ## Fixing a broken CI
 
-If CI can't sign in, check the repository's secrets and [apply the foundation](#changing-the-foundation). If that isn't
-enough, you can run Terraform yourself:
+If CI can't sign in, check the repository's and the organization's secrets, and
+[apply the foundation](#changing-the-foundation). If that isn't enough, you can run Terraform yourself:
 
 ```sh
 export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
