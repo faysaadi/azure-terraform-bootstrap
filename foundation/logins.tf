@@ -9,8 +9,8 @@ module "github_actions_oidc" {
   environment = var.environment
 
   repository = {
-    owner    = "faysaadi"
-    owner_id = "26156279"
+    owner    = "tech4life-labs"
+    owner_id = "375677632"
     name     = "azure-terraform-bootstrap"
     id       = "1320398734"
   }
