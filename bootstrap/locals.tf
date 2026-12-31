@@ -15,6 +15,17 @@ locals {
         id       = "1515654374"
       }
     }
+
+    "chatapp-infra" = {
+      location     = "eastus2"
+      environments = ["prod"]
+      repository = {
+        owner    = "tech4life-labs"
+        owner_id = "375677632"
+        name     = "chatapp-infrastructure"
+        id       = "1518651955"
+      }
+    }
   }
 
   projects = { for name, project in local.all_projects : name => project if contains(project.environments, var.environment) }
